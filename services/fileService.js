@@ -28,3 +28,37 @@ export async function listFiles({ space = 'public', path = '', q = '' } = {}) {
     files: Array.isArray(data?.files) ? data.files : [],
   };
 }
+
+/**
+ * Create a folder in the specified space and path.
+ * @param {{ space: 'public' | 'private', path?: string, name: string }} params
+ * @returns {Promise<{ ok: boolean }>}
+ */
+export async function createFolder({ space, path = '', name }) {
+  const normalizedSpace = space === 'private' ? 'private' : 'public';
+  return apiFetch('/api/manage', {
+    method: 'POST',
+    body: {
+      action: 'mkdir',
+      space: normalizedSpace,
+      path: path || '',
+      name,
+    },
+  });
+}
+
+/**
+ * Delete a file or folder (and all its contents).
+ * @param {{ key: string, folder: boolean }} params
+ * @returns {Promise<{ ok: boolean }>}
+ */
+export async function deleteItem({ key, folder }) {
+  return apiFetch('/api/manage', {
+    method: 'POST',
+    body: {
+      action: 'delete',
+      key,
+      folder: Boolean(folder),
+    },
+  });
+}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   FlatList,
@@ -22,6 +22,11 @@ import { useFiles } from '../../hooks/useFiles';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { FileRow, FolderRow } from '../../components/FileRow';
 import { FileListSkeleton } from '../../components/SkeletonRow';
+import { FileActionsSheet } from '../../components/FileActionsSheet';
+import { CreateFolderModal } from '../../components/CreateFolderModal';
+import { DeleteConfirmModal } from '../../components/DeleteConfirmModal';
+import { Toast } from '../../components/Toast';
+import { buildStorageKey } from '../../utils/folderName';
 
 export default function FilesScreen() {
   const router = useRouter();
@@ -33,6 +38,30 @@ export default function FilesScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+
+  const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [actionsItem, setActionsItem] = useState(null);
+  const [deleteItem, setDeleteItem] = useState(null);
+  const [toastMessage, setToastMessage] = useState('');
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showToast = useCallback((msg) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(msg);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage('');
+    }, 2400);
+  }, []);
 
   // Reset search when switching spaces via params (e.g. from Home)
   useEffect(() => {
@@ -84,6 +113,23 @@ export default function FilesScreen() {
   function handleBreadcrumbNavigate(nextPath) {
     setSearchQuery('');
     router.setParams({ space, path: nextPath });
+  }
+
+  function handleOpenFolderActions(folderName) {
+    setActionsItem({
+      kind: 'folder',
+      name: folderName,
+      key: buildStorageKey(space, path, folderName),
+    });
+  }
+
+  function handleOpenFileActions(file) {
+    setActionsItem({
+      kind: 'file',
+      name: file.name,
+      key: file.key,
+      size: file.size,
+    });
   }
 
   const listItems = useMemo(() => {
@@ -286,6 +332,26 @@ export default function FilesScreen() {
               </Text>
             </View>
           </View>
+
+          <Pressable
+            onPress={() => setCreateModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Create folder"
+            style={({ pressed }) => [
+              styles.newFolderBtn,
+              {
+                backgroundColor: pressed ? colors.surfaceSubtle : colors.card,
+                borderColor: colors.border,
+                borderRadius: radius.md,
+              },
+            ]}
+          >
+            <MaterialIcons
+              name="create-new-folder"
+              size={20}
+              color={colors.text}
+            />
+          </Pressable>
         </View>
 
         {/* Public / Private Segmented Switch */}
@@ -476,14 +542,56 @@ export default function FilesScreen() {
                   name={item.name}
                   showDivider={!isLast}
                   onPress={() => handleOpenFolder(item.name)}
+                  onLongPress={() => handleOpenFolderActions(item.name)}
                 />
               ) : (
-                <FileRow file={item.file} showDivider={!isLast} />
+                <FileRow
+                  file={item.file}
+                  showDivider={!isLast}
+                  onMorePress={() => handleOpenFileActions(item.file)}
+                  onLongPress={() => handleOpenFileActions(item.file)}
+                />
               )}
             </View>
           );
         }}
       />
+
+      <CreateFolderModal
+        visible={createModalVisible}
+        space={space}
+        path={path}
+        onClose={() => setCreateModalVisible(false)}
+        onCreated={(createdName) => {
+          setCreateModalVisible(false);
+          refresh();
+          showToast(`Folder "${createdName}" created`);
+        }}
+      />
+
+      <FileActionsSheet
+        visible={Boolean(actionsItem)}
+        item={actionsItem}
+        onClose={() => setActionsItem(null)}
+        onDeletePress={() => {
+          const target = actionsItem;
+          setActionsItem(null);
+          setDeleteItem(target);
+        }}
+      />
+
+      <DeleteConfirmModal
+        visible={Boolean(deleteItem)}
+        item={deleteItem}
+        onClose={() => setDeleteItem(null)}
+        onDeleted={(deleted) => {
+          setDeleteItem(null);
+          refresh();
+          showToast(`Deleted "${deleted.name}"`);
+        }}
+      />
+
+      <Toast message={toastMessage} />
     </SafeAreaView>
   );
 }
@@ -513,6 +621,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   badge: {
+    flexShrink: 0,
+  },
+  newFolderBtn: {
+    width: 40,
+    height: 40,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
     flexShrink: 0,
   },
   segmented: {

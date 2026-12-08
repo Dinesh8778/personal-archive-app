@@ -51,3 +51,30 @@
 
 ### Anything left over
 - Device testing on Expo Go (public/private listings, nested folders, Android back button, breadcrumbs, whole-space search inside subfolders, pull-to-refresh, airplane mode error/retry, empty folder, and 360px long filename truncation) is ready for the user to run via `npx expo start`.
+
+
+## Phase 4: Create folder, delete, and the file actions sheet
+
+### What was built
+- **Folder Validation & Key Helpers (`utils/folderName.js`)**:
+  - `validateFolderName`: trims input, rejects empty, `"."`, `".."`, `"/"`, and names over 100 characters, and computes the server-sanitized preview (`[^\w.\- ]` -> `_`, trimmed) so the UI can show `"Will be saved as ..."` when the saved name will differ.
+  - `buildStorageKey`: joins `space`, `path`, and `name` with `/` while skipping empty segments.
+- **Manage API Service (`services/fileService.js`)**:
+  - Added `createFolder({ space, path, name })` (`POST /api/manage` with `action: "mkdir"`) and `deleteItem({ key, folder })` (`POST /api/manage` with `action: "delete"`).
+- **Row Triggers (`components/FileRow.js`)**:
+  - Added `onMorePress` (`more-vert` 44×44 button) and `onLongPress` to `FileRow`, and `onLongPress` to `FolderRow`.
+- **File Actions Sheet (`components/FileActionsSheet.js`)**:
+  - Implemented from Stitch screen `4. File Actions` with item header and only the `Delete` action for files and folders (later-phase actions omitted).
+- **Create Folder Modal (`components/CreateFolderModal.js`)**:
+  - Implemented from Stitch screen `5. Create Folder` with destination path display, folder name input, live sanitization preview, inline validation/server errors, and disabled buttons while submitting.
+- **Delete Confirmation Modal (`components/DeleteConfirmModal.js`)**:
+  - Implemented from Stitch screen `7. Delete Confirmation` showing the item name, a warning that folders delete everything inside, inline error handling, and disabled buttons while deleting.
+- **Toast & Header Button (`components/Toast.js`, `app/(tabs)/files.js`)**:
+  - Added the `New folder` icon button to the Files screen header only, wired all modals, refreshed the listing on success, and displayed a short top toast.
+
+### Decisions made
+- Kept `FileActionsSheet` focused strictly on `Delete` for Phase 4 so no non-functional buttons are shown before Open, Download, Copy link, and Share are implemented in later phases.
+- Placed the `"Will be saved as ..."` sanitization preview directly beneath the folder name input whenever validation passes and the sanitized name differs from the trimmed input.
+
+### Anything left over
+- Device testing on Expo Go (creating folders in public root and nested private folders, special-character preview vs. server result, empty folder persistence, deleting files and non-empty folders, canceling delete, airplane-mode error handling, and verifying changes on the web app) is ready for the user to run via `npx expo start`.
