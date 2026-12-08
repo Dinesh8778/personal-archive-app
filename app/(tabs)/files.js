@@ -104,10 +104,35 @@ export default function FilesScreen() {
 
       const subscription = BackHandler.addEventListener(
         'hardwareBackPress',
-        () => goUpOneFolder()
+        () => {
+          if (deleteItem) {
+            setDeleteItem(null);
+            return true;
+          }
+          if (downloadItem) {
+            setDownloadItem(null);
+            return true;
+          }
+          if (createModalVisible) {
+            setCreateModalVisible(false);
+            return true;
+          }
+          if (actionsItem) {
+            setActionsItem(null);
+            return true;
+          }
+          return goUpOneFolder();
+        }
       );
       return () => subscription.remove();
-    }, [goUpOneFolder, refresh])
+    }, [
+      actionsItem,
+      createModalVisible,
+      deleteItem,
+      downloadItem,
+      goUpOneFolder,
+      refresh,
+    ])
   );
 
   function handleSwitchSpace(nextSpace) {
@@ -730,8 +755,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -746,8 +771,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   newFolderBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -759,7 +784,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   uploadHeaderBtn: {
-    height: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -771,7 +796,7 @@ const styles = StyleSheet.create({
   },
   segmentTab: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -788,7 +813,10 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   clearBtn: {
-    padding: 4,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   listContent: {
     flexGrow: 1,

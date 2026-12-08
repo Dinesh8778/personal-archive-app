@@ -219,8 +219,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   removeBtn: {
-    width: 28,
-    height: 28,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   retryBtn: {
-    minHeight: 32,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

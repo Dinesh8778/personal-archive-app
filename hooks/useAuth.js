@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { setOnUnauthorized } from '../services/api';
+import { setOnNetworkStatus, setOnUnauthorized } from '../services/api';
 import {
   loginWithPassword,
   logoutSession,
@@ -11,12 +11,21 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isRestoring, setIsRestoring] = useState(true);
+  const [sessionExpiredMessage, setSessionExpiredMessage] = useState('');
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     setOnUnauthorized(() => {
+      setSessionExpiredMessage('Session expired, sign in again.');
       setIsAuthenticated(false);
     });
-    return () => setOnUnauthorized(null);
+    setOnNetworkStatus((offline) => {
+      setIsOffline(Boolean(offline));
+    });
+    return () => {
+      setOnUnauthorized(null);
+      setOnNetworkStatus(null);
+    };
   }, []);
 
   useEffect(() => {
@@ -45,12 +54,23 @@ export function AuthProvider({ children }) {
 
   const signIn = useCallback(async (password) => {
     await loginWithPassword(password);
+    setSessionExpiredMessage('');
+    setIsOffline(false);
     setIsAuthenticated(true);
   }, []);
 
   const signOut = useCallback(async () => {
+    setSessionExpiredMessage('');
     await logoutSession();
     setIsAuthenticated(false);
+  }, []);
+
+  const clearSessionExpiredMessage = useCallback(() => {
+    setSessionExpiredMessage('');
+  }, []);
+
+  const dismissOffline = useCallback(() => {
+    setIsOffline(false);
   }, []);
 
   return (
@@ -58,6 +78,10 @@ export function AuthProvider({ children }) {
       value={{
         isAuthenticated,
         isRestoring,
+        sessionExpiredMessage,
+        clearSessionExpiredMessage,
+        isOffline,
+        dismissOffline,
         signIn,
         signOut,
       }}

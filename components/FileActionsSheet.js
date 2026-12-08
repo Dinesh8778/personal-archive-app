@@ -361,8 +361,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   closeBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

@@ -18,7 +18,7 @@ import { DESIGN_WIDTH } from '../../constants/theme';
 import { AuthError, NetworkError } from '../../services/api';
 
 export default function LoginScreen() {
-  const { signIn } = useAuth();
+  const { signIn, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth();
   const { colors, typography, spacing, radius } = useTheme();
 
   const [password, setPassword] = useState('');
@@ -41,6 +41,7 @@ export default function LoginScreen() {
     submittingRef.current = true;
     setIsSubmitting(true);
     setErrorMessage('');
+    clearSessionExpiredMessage();
 
     try {
       await signIn(password);
@@ -58,7 +59,9 @@ export default function LoginScreen() {
     }
   }
 
-  const inputBorderColor = errorMessage
+  const displayError = errorMessage || sessionExpiredMessage;
+
+  const inputBorderColor = displayError
     ? colors.error
     : isFocused
       ? colors.accent
@@ -178,6 +181,7 @@ export default function LoginScreen() {
                       onChangeText={(text) => {
                         setPassword(text);
                         if (errorMessage) setErrorMessage('');
+                        if (sessionExpiredMessage) clearSessionExpiredMessage();
                       }}
                       placeholder="Enter archive password"
                       placeholderTextColor={colors.textSecondary}
@@ -207,7 +211,7 @@ export default function LoginScreen() {
                     </Pressable>
                   </View>
 
-                  {errorMessage ? (
+                  {displayError ? (
                     <View
                       style={[styles.errorRow, { paddingTop: spacing.xs, gap: spacing.xs }]}
                       accessibilityRole="alert"
@@ -224,7 +228,7 @@ export default function LoginScreen() {
                           { color: colors.error },
                         ]}
                       >
-                        {errorMessage}
+                        {displayError}
                       </Text>
                     </View>
                   ) : null}

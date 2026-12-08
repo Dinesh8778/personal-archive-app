@@ -128,3 +128,26 @@
 
 ### Anything left over
 - Device testing on Expo Go (image/text previews in both spaces, PDF/docx handoff via share sheet, copying public/private links and verifying browser access vs. `/f/private/...` Forbidden, and airplane-mode download + Retry) is ready for the user to run via `npx expo start`.
+
+
+## Phase 7: Settings, dark mode and polish
+
+### What was built
+- **Theme Switching (`hooks/useTheme.js`, `app.json`, `app/_layout.js`)**:
+  - Updated `app.json` `"userInterfaceStyle"` to `"automatic"` so `useColorScheme()` reflects the OS theme.
+  - Added `ThemeProvider` and updated `useTheme()` to support `'light'`, `'dark'`, and `'system'` preferences persisted in `@react-native-async-storage/async-storage` (never used for tokens), deriving every screen and modal from `lightColors` / `darkColors` in `constants/theme.js`.
+- **Settings Screen (`app/(tabs)/settings.js`)**:
+  - Implemented from Stitch screen `9. Settings` with app branding and version (`Constants.expoConfig.version`), `Light` / `Dark` / `System` theme selector, read-only server address (`API_BASE_URL` from `constants/config.js`), and `Log Out` button. No account section is shown since login is password-only.
+- **Offline Banner, 401 Session Expiry, & Error Sanitization (`services/api.js`, `hooks/useAuth.js`, `components/OfflineBanner.js`, `app/auth/login.js`)**:
+  - Added global network status tracking in `apiFetch` and `OfflineBanner` at the root layout to display `"No internet connection"` when offline.
+  - On `401` (excluding wrong-password login), `useAuth` sets `"Session expired, sign in again."` and displays it inline on the Login screen after redirect.
+  - Added `sanitizeServerMessage` in `services/api.js` so raw 5xx/HTML/oversized server errors are replaced with plain-language messages.
+- **Touch Target & Layout Polish**:
+  - Audited interactive controls across `app/(tabs)/files.js`, `app/upload.js`, `app/file/preview.js`, `components/UploadFileRow.js`, `components/FileActionsSheet.js`, and `components/CreateFolderModal.js` to ensure all touch targets are at least 44 dp and long text truncates/wraps without horizontal overflow at 360 dp and 412 dp.
+
+### Decisions made
+- Used `AsyncStorage` exclusively for the non-sensitive theme preference while keeping the session token in `expo-secure-store`.
+- Tracked offline state via `apiFetch` network status callbacks in `AuthProvider` rather than adding an extra native network-info module, keeping dependencies minimal.
+
+### Anything left over
+- Device testing on Expo Go (switching Light/Dark/System on each screen, restarting the app to verify persistence, testing at 360 dp and 412 dp widths, and walking through the full app in dark mode) is ready for the user to run via `npx expo start`.

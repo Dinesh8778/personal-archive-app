@@ -28,9 +28,28 @@ export class ApiError extends Error {
 }
 
 let unauthorizedHandler = null;
+let networkStatusHandler = null;
 
 export function setOnUnauthorized(handler) {
   unauthorizedHandler = handler;
+}
+
+export function setOnNetworkStatus(handler) {
+  networkStatusHandler = handler;
+}
+
+function sanitizeServerMessage(data, status) {
+  if (status >= 500) {
+    return 'Server error. Please try again later.';
+  }
+  const raw =
+    (data && typeof data === 'object' && typeof data.error === 'string' && data.error) ||
+    (typeof data === 'string' ? data.trim() : '');
+
+  if (!raw || raw.startsWith('<') || raw.length > 160) {
+    return `Request failed (status ${status}).`;
+  }
+  return raw;
 }
 
 export async function apiFetch(path, options = {}) {
@@ -73,7 +92,13 @@ export async function apiFetch(path, options = {}) {
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, fetchOptions);
+    if (typeof networkStatusHandler === 'function') {
+      networkStatusHandler(false);
+    }
   } catch {
+    if (typeof networkStatusHandler === 'function') {
+      networkStatusHandler(true);
+    }
     throw new NetworkError();
   }
 
@@ -94,19 +119,11 @@ export async function apiFetch(path, options = {}) {
         unauthorizedHandler();
       }
     }
-    const serverMessage =
-      (data && typeof data === 'object' && data.error) ||
-      (typeof data === 'string' && data) ||
-      'Session expired. Please log in again.';
-    throw new AuthError(serverMessage, 401);
+    throw new AuthError('Session expired, sign in again.', 401);
   }
 
   if (!response.ok) {
-    const serverMessage =
-      (data && typeof data === 'object' && data.error) ||
-      (typeof data === 'string' && data) ||
-      `Request failed with status ${response.status}`;
-    throw new ApiError(serverMessage, response.status);
+    throw new ApiError(sanitizeServerMessage(data, response.status), response.status);
   }
 
   return data;

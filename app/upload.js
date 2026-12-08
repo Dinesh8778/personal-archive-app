@@ -2,14 +2,21 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   FlatList,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -21,6 +28,7 @@ import { markFilesRefreshNeeded } from '../services/uploadEvents';
 import { AuthError, NetworkError } from '../services/api';
 import { buildStorageKey } from '../utils/folderName';
 import { UploadFileRow } from '../components/UploadFileRow';
+import { ConfirmLeaveModal } from '../components/ConfirmLeaveModal';
 
 function toFriendlyUploadError(err) {
   if (err instanceof NetworkError) {
@@ -59,6 +67,7 @@ export default function UploadScreen() {
   const [items, setItems] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
   const [existingNames, setExistingNames] = useState(() => new Set());
+  const [confirmLeaveVisible, setConfirmLeaveVisible] = useState(false);
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -67,6 +76,8 @@ export default function UploadScreen() {
   const activeTaskRef = useRef(null);
   const leavingRef = useRef(false);
   const allowLeaveRef = useRef(false);
+  const promptOpenRef = useRef(false);
+  const leaveActionRef = useRef(null);
 
   // Load destination listing to detect duplicate names ("Will replace existing file")
   useEffect(() => {
@@ -86,35 +97,102 @@ export default function UploadScreen() {
     };
   }, [space, path]);
 
-  // Block leaving mid-upload without confirmation
+  const hasActiveUpload = useCallback(() => {
+    if (allowLeaveRef.current) return false;
+    if (isUploadingRef.current) return true;
+    return itemsRef.current.some((it) => it.status === 'uploading');
+  }, []);
+
+  const handleCancelLeave = useCallback(() => {
+    promptOpenRef.current = false;
+    leaveActionRef.current = null;
+    setConfirmLeaveVisible(false);
+  }, []);
+
+  const handleConfirmLeave = useCallback(() => {
+    const proceedLeave = leaveActionRef.current;
+    promptOpenRef.current = false;
+    leaveActionRef.current = null;
+    setConfirmLeaveVisible(false);
+
+    leavingRef.current = true;
+    allowLeaveRef.current = true;
+    isUploadingRef.current = false;
+    activeTaskRef.current?.cancelAsync?.().catch(() => {});
+    setItems((prev) => {
+      const next = prev.map((it) =>
+        it.status === 'uploading' || it.status === 'queued'
+          ? { ...it, status: 'queued', progress: 0, error: null }
+          : it
+      );
+      itemsRef.current = next;
+      return next;
+    });
+
+    if (proceedLeave) {
+      proceedLeave();
+    }
+  }, []);
+
+  // Auto-close the leave prompt if uploads finish while it is open
+  useEffect(() => {
+    if (confirmLeaveVisible && !isUploading) {
+      handleCancelLeave();
+    }
+  }, [confirmLeaveVisible, isUploading, handleCancelLeave]);
+
+  const confirmLeave = useCallback((proceedLeave) => {
+    if (promptOpenRef.current) return;
+    promptOpenRef.current = true;
+    leaveActionRef.current = proceedLeave;
+    setConfirmLeaveVisible(true);
+  }, []);
+
+  const handleBackPress = useCallback(() => {
+    if (!hasActiveUpload()) {
+      allowLeaveRef.current = true;
+      router.back();
+      return;
+    }
+    confirmLeave(() => router.back());
+  }, [confirmLeave, hasActiveUpload, router]);
+
+  // Guard Android hardware Back button (since root uses <Slot />, beforeRemove alone may not intercept it)
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return undefined;
+
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        () => {
+          if (promptOpenRef.current) {
+            handleCancelLeave();
+            return true;
+          }
+          if (!hasActiveUpload()) {
+            return false;
+          }
+          confirmLeave(() => router.back());
+          return true;
+        }
+      );
+      return () => subscription.remove();
+    }, [confirmLeave, handleCancelLeave, hasActiveUpload, router])
+  );
+
+  // Guard any other navigation removal (e.g. gestures or programmatic back)
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-      if (!isUploadingRef.current || allowLeaveRef.current) {
+      if (!hasActiveUpload()) {
         return;
       }
 
       e.preventDefault();
-      Alert.alert(
-        'Upload in progress',
-        'Leaving now will cancel the active upload. Are you sure?',
-        [
-          { text: 'Stay', style: 'cancel' },
-          {
-            text: 'Leave',
-            style: 'destructive',
-            onPress: () => {
-              leavingRef.current = true;
-              allowLeaveRef.current = true;
-              activeTaskRef.current?.cancelAsync?.().catch(() => {});
-              navigation.dispatch(e.data.action);
-            },
-          },
-        ]
-      );
+      confirmLeave(() => navigation.dispatch(e.data.action));
     });
 
     return unsubscribe;
-  }, [navigation]);
+  }, [confirmLeave, hasActiveUpload, navigation]);
 
   const updateItem = useCallback((id, patch) => {
     setItems((prev) => {
@@ -387,7 +465,7 @@ export default function UploadScreen() {
       >
         <View style={[styles.headerLeft, { gap: spacing.sm }]}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={handleBackPress}
             accessibilityRole="button"
             accessibilityLabel="Back"
             style={({ pressed }) => [
@@ -742,6 +820,15 @@ export default function UploadScreen() {
           </Text>
         </Pressable>
       </View>
+      <ConfirmLeaveModal
+        visible={confirmLeaveVisible}
+        title="Stop uploading?"
+        message="An upload is still running. If you leave now, the current file will be cancelled and the rest will not be uploaded."
+        cancelLabel="Keep uploading"
+        confirmLabel="Stop and leave"
+        onCancel={handleCancelLeave}
+        onConfirm={handleConfirmLeave}
+      />
     </SafeAreaView>
   );
 }
@@ -761,8 +848,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -790,7 +877,7 @@ const styles = StyleSheet.create({
   },
   spaceTab: {
     flex: 1,
-    minHeight: 36,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },

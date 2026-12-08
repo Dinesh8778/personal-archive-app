@@ -18,13 +18,14 @@ import {
   IBMPlexMono_500Medium,
 } from '@expo-google-fonts/ibm-plex-mono';
 import { AuthProvider, useAuth } from '../hooks/useAuth';
-import { useTheme } from '../hooks/useTheme';
+import { ThemeProvider, useTheme } from '../hooks/useTheme';
+import { OfflineBanner } from '../components/OfflineBanner';
 
 function RootGuard() {
   const { isAuthenticated, isRestoring } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, isThemeLoaded } = useTheme();
 
   const [fontsLoaded] = useFonts({
     Manrope_600SemiBold,
@@ -36,7 +37,7 @@ function RootGuard() {
     IBMPlexMono_500Medium,
   });
 
-  const isReady = fontsLoaded && !isRestoring;
+  const isReady = fontsLoaded && isThemeLoaded && !isRestoring;
 
   useEffect(() => {
     if (!isReady) return;
@@ -63,19 +64,22 @@ function RootGuard() {
   }
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <OfflineBanner />
       <Slot />
-    </>
+    </View>
   );
 }
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <RootGuard />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <RootGuard />
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
