@@ -6,13 +6,23 @@ import { useTheme } from '../hooks/useTheme';
 import { formatBytes } from '../utils/formatBytes';
 import { FileIcon } from './FileIcon';
 
-export function FileActionsSheet({ visible, item, onClose, onDeletePress }) {
+export function FileActionsSheet({
+  visible,
+  item,
+  onClose,
+  onOpenPress,
+  onDownloadPress,
+  onCopyLinkPress,
+  onSharePress,
+  onDeletePress,
+}) {
   const { colors, fonts, typography, spacing, radius } = useTheme();
   const insets = useSafeAreaInsets();
 
   if (!item) return null;
 
   const isFolder = item.kind === 'folder';
+  const isPrivate = String(item.key || '').startsWith('private/');
   const subtitle = isFolder
     ? `Folder · /${item.key}`
     : `${formatBytes(item.size)} · /${item.key}`;
@@ -44,7 +54,12 @@ export function FileActionsSheet({ visible, item, onClose, onDeletePress }) {
           ]}
         >
           {/* Drag Handle */}
-          <View style={[styles.handleWrap, { paddingTop: spacing.sm, paddingBottom: spacing.xs }]}>
+          <View
+            style={[
+              styles.handleWrap,
+              { paddingTop: spacing.sm, paddingBottom: spacing.xs },
+            ]}
+          >
             <View
               style={[
                 styles.handle,
@@ -132,8 +147,145 @@ export function FileActionsSheet({ visible, item, onClose, onDeletePress }) {
             </Pressable>
           </View>
 
-          {/* Destructive Action */}
+          {/* Standard Actions */}
           <View style={{ paddingVertical: spacing.sm }}>
+            <Pressable
+              onPress={onOpenPress}
+              accessibilityRole="menuitem"
+              style={({ pressed }) => [
+                styles.actionRow,
+                {
+                  paddingHorizontal: spacing.lg,
+                  paddingVertical: spacing.md,
+                  gap: spacing.md,
+                  backgroundColor: pressed ? colors.surfaceSubtle : 'transparent',
+                },
+              ]}
+            >
+              <MaterialIcons
+                name={isFolder ? 'folder-open' : 'open-in-new'}
+                size={20}
+                color={colors.textSecondary}
+              />
+              <Text style={[typography.bodyMd, { color: colors.text }]}>
+                Open
+              </Text>
+            </Pressable>
+
+            {!isFolder ? (
+              <>
+                <Pressable
+                  onPress={onDownloadPress}
+                  accessibilityRole="menuitem"
+                  style={({ pressed }) => [
+                    styles.actionRow,
+                    {
+                      paddingHorizontal: spacing.lg,
+                      paddingVertical: spacing.md,
+                      gap: spacing.md,
+                      backgroundColor: pressed
+                        ? colors.surfaceSubtle
+                        : 'transparent',
+                    },
+                  ]}
+                >
+                  <MaterialIcons
+                    name="download"
+                    size={20}
+                    color={colors.textSecondary}
+                  />
+                  <Text style={[typography.bodyMd, { color: colors.text }]}>
+                    Download
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={onCopyLinkPress}
+                  accessibilityRole="menuitem"
+                  style={({ pressed }) => [
+                    styles.actionRow,
+                    {
+                      paddingHorizontal: spacing.lg,
+                      paddingVertical: spacing.md,
+                      gap: spacing.md,
+                      backgroundColor: pressed
+                        ? colors.surfaceSubtle
+                        : 'transparent',
+                    },
+                  ]}
+                >
+                  <MaterialIcons
+                    name="link"
+                    size={20}
+                    color={colors.textSecondary}
+                  />
+                  <View style={styles.actionTextCol}>
+                    <Text style={[typography.bodyMd, { color: colors.text }]}>
+                      Copy Link
+                    </Text>
+                    {isPrivate ? (
+                      <Text
+                        style={[
+                          typography.bodySm,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        Expires in 24 hours
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+
+                <Pressable
+                  onPress={onSharePress}
+                  accessibilityRole="menuitem"
+                  style={({ pressed }) => [
+                    styles.actionRow,
+                    {
+                      paddingHorizontal: spacing.lg,
+                      paddingVertical: spacing.md,
+                      gap: spacing.md,
+                      backgroundColor: pressed
+                        ? colors.surfaceSubtle
+                        : 'transparent',
+                    },
+                  ]}
+                >
+                  <MaterialIcons
+                    name="share"
+                    size={20}
+                    color={colors.textSecondary}
+                  />
+                  <View style={styles.actionTextCol}>
+                    <Text style={[typography.bodyMd, { color: colors.text }]}>
+                      Share
+                    </Text>
+                    {isPrivate ? (
+                      <Text
+                        style={[
+                          typography.bodySm,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        Temporary link · Expires in 24 hours
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              </>
+            ) : null}
+          </View>
+
+          {/* Visually Separated Destructive Action */}
+          <View
+            style={[
+              styles.destructiveSection,
+              {
+                borderTopColor: colors.border,
+                paddingVertical: spacing.sm,
+              },
+            ]}
+          >
             <Pressable
               onPress={onDeletePress}
               accessibilityRole="menuitem"
@@ -219,5 +371,12 @@ const styles = StyleSheet.create({
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  actionTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  destructiveSection: {
+    borderTopWidth: 1,
   },
 });

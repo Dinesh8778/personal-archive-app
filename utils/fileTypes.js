@@ -54,3 +54,22 @@ export function getFileTypeInfo(filename = '') {
   const ext = getFileExtension(filename);
   return EXT_TO_TYPE[ext] || DEFAULT_FILE_TYPE;
 }
+
+const PREVIEW_IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+const PREVIEW_TEXT_EXTS = new Set([
+  'txt', 'md', 'log', 'json', 'csv',
+  'js', 'ts', 'jsx', 'tsx', 'py', 'java', 'c', 'cpp', 'h', 'cs',
+  'go', 'rs', 'php', 'rb', 'html', 'css', 'xml', 'yml', 'yaml', 'sh', 'sql',
+]);
+
+/**
+ * Determine in-app preview mode: 'image', 'text', or 'other'.
+ * @param {string} filename
+ * @returns {'image' | 'text' | 'other'}
+ */
+export function getPreviewKind(filename = '') {
+  const ext = getFileExtension(filename);
+  if (PREVIEW_IMAGE_EXTS.has(ext)) return 'image';
+  if (PREVIEW_TEXT_EXTS.has(ext)) return 'text';
+  return 'other';
+}

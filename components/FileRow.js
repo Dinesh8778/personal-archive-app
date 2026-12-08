@@ -57,7 +57,13 @@ export function FolderRow({ name, onPress, onLongPress, showDivider = false }) {
   );
 }
 
-export function FileRow({ file, onMorePress, onLongPress, showDivider = false }) {
+export function FileRow({
+  file,
+  onPress,
+  onMorePress,
+  onLongPress,
+  showDivider = false,
+}) {
   const { colors, fonts, typography, spacing, radius } = useTheme();
 
   const formattedSize = formatBytes(file.size);
@@ -68,6 +74,7 @@ export function FileRow({ file, onMorePress, onLongPress, showDivider = false })
 
   return (
     <Pressable
+      onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
       style={({ pressed }) => [

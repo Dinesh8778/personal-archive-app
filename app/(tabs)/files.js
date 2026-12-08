@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -17,7 +18,10 @@ import {
   useRouter,
 } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../hooks/useTheme';
+import { getFileAccessUrl } from '../../services/fileService';
+import { AuthError, NetworkError } from '../../services/api';
 import { useFiles } from '../../hooks/useFiles';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { FileRow, FolderRow } from '../../components/FileRow';
@@ -25,6 +29,7 @@ import { FileListSkeleton } from '../../components/SkeletonRow';
 import { FileActionsSheet } from '../../components/FileActionsSheet';
 import { CreateFolderModal } from '../../components/CreateFolderModal';
 import { DeleteConfirmModal } from '../../components/DeleteConfirmModal';
+import { DownloadModal } from '../../components/DownloadModal';
 import { Toast } from '../../components/Toast';
 import { buildStorageKey } from '../../utils/folderName';
 import { consumeFilesRefreshNeeded } from '../../services/uploadEvents';
@@ -43,6 +48,7 @@ export default function FilesScreen() {
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [actionsItem, setActionsItem] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
+  const [downloadItem, setDownloadItem] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
   const toastTimerRef = useRef(null);
 
@@ -134,7 +140,54 @@ export default function FilesScreen() {
       name: file.name,
       key: file.key,
       size: file.size,
+      date: file.date,
     });
+  }
+
+  function handleOpenPreview(file) {
+    router.push({
+      pathname: '/file/preview',
+      params: {
+        key: file.key,
+        name: file.name,
+        size: file.size != null ? String(file.size) : '',
+        date: file.date || '',
+      },
+    });
+  }
+
+  async function handleCopyLink(target) {
+    try {
+      const { link, isPrivate: privateLink } = await getFileAccessUrl(target.key);
+      await Clipboard.setStringAsync(link);
+      showToast(
+        privateLink
+          ? 'Private link copied · Expires in 24 hours'
+          : 'Public link copied'
+      );
+    } catch (err) {
+      if (err instanceof AuthError) return;
+      showToast(
+        err instanceof NetworkError
+          ? 'No internet connection'
+          : err?.message || 'Unable to copy link'
+      );
+    }
+  }
+
+  async function handleShareLink(target) {
+    try {
+      const { link, isPrivate: privateLink } = await getFileAccessUrl(target.key);
+      await Share.share({ message: link });
+      if (privateLink) {
+        showToast('Shared temporary link · Expires in 24 hours');
+      }
+    } catch (err) {
+      if (err instanceof AuthError) return;
+      if (err instanceof NetworkError) {
+        showToast('No internet connection');
+      }
+    }
   }
 
   const listItems = useMemo(() => {
@@ -585,6 +638,7 @@ export default function FilesScreen() {
                 <FileRow
                   file={item.file}
                   showDivider={!isLast}
+                  onPress={() => handleOpenPreview(item.file)}
                   onMorePress={() => handleOpenFileActions(item.file)}
                   onLongPress={() => handleOpenFileActions(item.file)}
                 />
@@ -610,11 +664,42 @@ export default function FilesScreen() {
         visible={Boolean(actionsItem)}
         item={actionsItem}
         onClose={() => setActionsItem(null)}
+        onOpenPress={() => {
+          const target = actionsItem;
+          setActionsItem(null);
+          if (!target) return;
+          if (target.kind === 'folder') {
+            handleOpenFolder(target.name);
+          } else {
+            handleOpenPreview(target);
+          }
+        }}
+        onDownloadPress={() => {
+          const target = actionsItem;
+          setActionsItem(null);
+          if (target) setDownloadItem(target);
+        }}
+        onCopyLinkPress={() => {
+          const target = actionsItem;
+          setActionsItem(null);
+          if (target) handleCopyLink(target);
+        }}
+        onSharePress={() => {
+          const target = actionsItem;
+          setActionsItem(null);
+          if (target) handleShareLink(target);
+        }}
         onDeletePress={() => {
           const target = actionsItem;
           setActionsItem(null);
           setDeleteItem(target);
         }}
+      />
+
+      <DownloadModal
+        visible={Boolean(downloadItem)}
+        item={downloadItem}
+        onClose={() => setDownloadItem(null)}
       />
 
       <DeleteConfirmModal

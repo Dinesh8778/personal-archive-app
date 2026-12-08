@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../constants/config';
 import { apiFetch } from './api';
 
 /**
@@ -88,4 +89,57 @@ export async function getUploadUrl({ space, path = '', name, type = 'application
   }
 
   return { url: data.url };
+}
+
+/**
+ * Build a direct inline URL for a public file.
+ * @param {string} key
+ * @returns {string}
+ */
+export function buildPublicFileUrl(key) {
+  return `${API_BASE_URL}/f/${encodeURI(key)}?inline`;
+}
+
+/**
+ * Request a temporary 24-hour share link for a private file.
+ * @param {{ key: string, hours?: number }} params
+ * @returns {Promise<{ link: string }>}
+ */
+export async function createShareLink({ key, hours = 24 }) {
+  const data = await apiFetch('/api/manage', {
+    method: 'POST',
+    body: {
+      action: 'share',
+      key,
+      hours,
+    },
+  });
+
+  if (!data || typeof data.link !== 'string' || !data.link) {
+    throw new Error('Server did not return a share link.');
+  }
+
+  return { link: data.link };
+}
+
+/**
+ * Resolve an access URL for either a public or private file key.
+ * Public keys use the built /f/...?inline URL; private keys request a 24h share link.
+ * @param {string} key
+ * @returns {Promise<{ link: string, isPrivate: boolean }>}
+ */
+export async function getFileAccessUrl(key) {
+  const isPrivate = String(key || '').startsWith('private/');
+  if (!isPrivate) {
+    return {
+      link: buildPublicFileUrl(key),
+      isPrivate: false,
+    };
+  }
+
+  const { link } = await createShareLink({ key, hours: 24 });
+  return {
+    link,
+    isPrivate: true,
+  };
 }

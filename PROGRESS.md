@@ -103,3 +103,28 @@
 
 ### Anything left over
 - Device testing on Expo Go (1 small file, 5 files at once, 50 MB+ file, gallery photo, airplane mode mid-upload + Retry, nested private folder upload, duplicate filename replacement, and verifying uploads on the web app) is ready for the user to run via `npx expo start`.
+
+
+## Phase 6: Open, download, share and preview
+
+### What was built
+- **Packages Installed**: Added `expo-sharing` and `expo-clipboard` via `npx expo install`.
+- **Link & Download Services (`services/fileService.js`, `services/downloadService.js`)**:
+  - `buildPublicFileUrl`: constructs `${API_BASE_URL}/f/${encodeURI(key)}?inline` for public files.
+  - `createShareLink` & `getFileAccessUrl`: requests a 24-hour share link (`POST /api/manage` with `{ action: "share", key, hours: 24 }`) for private files, or returns the built inline URL for public files. Links are never logged or stored.
+  - `downloadAndShareFile`: downloads via `FileSystem.createDownloadResumable` from `expo-file-system/legacy` into `FileSystem.cacheDirectory` with progress reporting, then opens the Android system share sheet via `Sharing.shareAsync`.
+- **Preview Classification (`utils/fileTypes.js`)**: Added `getPreviewKind(filename)` returning `'image'` (`jpg`, `jpeg`, `png`, `webp`, `gif`), `'text'` (`txt`, `md`, `log`, `json`, `csv`, and code extensions), or `'other'`.
+- **File Preview Screen (`app/file/preview.js`)**:
+  - Implemented from Stitch screen `8. File Open & Preview` taking `key` as a query parameter.
+  - Previews images with `Image`, text/code files up to the first 500 KB in `monoMd`, and renders an info card with an `Open` button for other file types (no PDF/Office/video viewers).
+  - Includes header `Download`, `Copy Link`, and `Share` actions, plus `"Expires in 24 hours"` notices for private links.
+- **Actions Sheet & Download Modal (`components/FileActionsSheet.js`, `components/DownloadModal.js`, `components/FileRow.js`, `app/(tabs)/files.js`)**:
+  - Added `Open`, `Download`, `Copy Link`, and `Share` to `FileActionsSheet` for files while keeping `Open` and `Delete` for folders.
+  - Added `DownloadModal` with a progress bar and `Retry` button on failure, and wired `FileRow` tap to open `app/file/preview.js`.
+
+### Decisions made
+- Used a shared `DownloadModal` component so both the Files actions sheet and the Preview screen show consistent download progress and Retry handling before handing off to `expo-sharing`.
+- Never logged or persisted private share links; error sanitization redacts any `http://` or `https://` URLs to `[url]`.
+
+### Anything left over
+- Device testing on Expo Go (image/text previews in both spaces, PDF/docx handoff via share sheet, copying public/private links and verifying browser access vs. `/f/private/...` Forbidden, and airplane-mode download + Retry) is ready for the user to run via `npx expo start`.
