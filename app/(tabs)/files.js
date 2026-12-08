@@ -27,6 +27,7 @@ import { CreateFolderModal } from '../../components/CreateFolderModal';
 import { DeleteConfirmModal } from '../../components/DeleteConfirmModal';
 import { Toast } from '../../components/Toast';
 import { buildStorageKey } from '../../utils/folderName';
+import { consumeFilesRefreshNeeded } from '../../services/uploadEvents';
 
 export default function FilesScreen() {
   const router = useRouter();
@@ -89,6 +90,10 @@ export default function FilesScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (consumeFilesRefreshNeeded()) {
+        refresh();
+      }
+
       if (Platform.OS !== 'android') return undefined;
 
       const subscription = BackHandler.addEventListener(
@@ -96,7 +101,7 @@ export default function FilesScreen() {
         () => goUpOneFolder()
       );
       return () => subscription.remove();
-    }, [goUpOneFolder])
+    }, [goUpOneFolder, refresh])
   );
 
   function handleSwitchSpace(nextSpace) {
@@ -333,25 +338,57 @@ export default function FilesScreen() {
             </View>
           </View>
 
-          <Pressable
-            onPress={() => setCreateModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Create folder"
-            style={({ pressed }) => [
-              styles.newFolderBtn,
-              {
-                backgroundColor: pressed ? colors.surfaceSubtle : colors.card,
-                borderColor: colors.border,
-                borderRadius: radius.md,
-              },
-            ]}
-          >
-            <MaterialIcons
-              name="create-new-folder"
-              size={20}
-              color={colors.text}
-            />
-          </Pressable>
+          <View style={[styles.headerActions, { gap: spacing.xs }]}>
+            <Pressable
+              onPress={() => setCreateModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Create folder"
+              style={({ pressed }) => [
+                styles.newFolderBtn,
+                {
+                  backgroundColor: pressed ? colors.surfaceSubtle : colors.card,
+                  borderColor: colors.border,
+                  borderRadius: radius.md,
+                },
+              ]}
+            >
+              <MaterialIcons
+                name="create-new-folder"
+                size={20}
+                color={colors.text}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/upload',
+                  params: { space, path },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Upload files"
+              style={({ pressed }) => [
+                styles.uploadHeaderBtn,
+                {
+                  backgroundColor: colors.accent,
+                  borderRadius: radius.md,
+                  paddingHorizontal: spacing.md,
+                  gap: spacing.xs,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <MaterialIcons
+                name="upload"
+                size={20}
+                color={colors.onAccent}
+              />
+              <Text style={[typography.labelMd, { color: colors.onAccent }]}>
+                Upload
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Public / Private Segmented Switch */}
@@ -627,6 +664,18 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  uploadHeaderBtn: {
+    height: 40,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

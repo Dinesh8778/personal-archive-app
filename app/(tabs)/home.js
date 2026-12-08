@@ -328,6 +328,43 @@ export default function HomeScreen() {
             />
           </Pressable>
         </View>
+
+        {/* Quick Action */}
+        <View style={{ gap: spacing.sm }}>
+          <Text style={[typography.labelMd, { color: colors.textSecondary }]}>
+            Quick Action
+          </Text>
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/upload',
+                params: { allowSpacePick: '1' },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel="Quick Upload"
+            style={({ pressed }) => [
+              styles.quickUploadBtn,
+              {
+                backgroundColor: colors.accent,
+                borderRadius: radius.md,
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.sm,
+                gap: spacing.sm,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <MaterialIcons
+              name="upload-file"
+              size={20}
+              color={colors.onAccent}
+            />
+            <Text style={[typography.labelLg, { color: colors.onAccent }]}>
+              Quick Upload
+            </Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -393,5 +430,11 @@ const styles = StyleSheet.create({
   },
   badge: {
     alignSelf: 'flex-start',
+  },
+  quickUploadBtn: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

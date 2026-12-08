@@ -78,3 +78,28 @@
 
 ### Anything left over
 - Device testing on Expo Go (creating folders in public root and nested private folders, special-character preview vs. server result, empty folder persistence, deleting files and non-empty folders, canceling delete, airplane-mode error handling, and verifying changes on the web app) is ready for the user to run via `npx expo start`.
+
+
+## Phase 5: Uploads with progress
+
+### What was built
+- **Packages Installed**: Added `expo-document-picker`, `expo-image-picker`, and `expo-file-system` via `npx expo install`.
+- **Upload Services (`services/fileService.js`, `services/uploadService.js`, `services/uploadEvents.js`)**:
+  - `getUploadUrl`: requests a presigned PUT URL (`POST /api/upload-url`) right before each file begins uploading, passing `{ space, path, name, type }` with `application/octet-stream` fallback.
+  - `uploadSingleFile`: streams raw binary content (`FileSystem.FileSystemUploadType.BINARY_CONTENT`) via `FileSystem.createUploadTask` from `expo-file-system/legacy` with the exact matching `Content-Type` header and progress callback, never loading whole files into memory. Deletes picker cache copies in `FileSystem.cacheDirectory` after upload succeeds.
+  - `uploadEvents`: tracks whether `/files` should refresh on focus after at least one successful upload.
+- **Upload Screen (`app/upload.js`, `components/UploadFileRow.js`)**:
+  - Implemented from Stitch screen `6. Upload Files` accepting `space` and `path` (plus `allowSpacePick=1` from Home Quick Upload to choose Public Root or Private Root).
+  - Supports `Select Files` (multiple documents) and `Select Photos` (multiple gallery images with `IMG_<timestamp>.jpg` fallback when `fileName` is absent).
+  - Checks existing destination files to label matching names as `"Will replace existing file"`.
+  - Uploads sequentially one file at a time; shows `Queued`, `Uploading` percentage + progress bar, `Done`, or `Failed` with reason and per-item `Retry` button without stopping remaining queued files.
+  - Blocks leaving mid-upload via `beforeRemove` confirmation alert and cancels the active upload task if the user confirms leaving.
+- **Entry Points (`app/(tabs)/home.js`, `app/(tabs)/files.js`)**:
+  - Added the `Quick Upload` button on Home and the `Upload` button in the Files header, plus automatic listing refresh on return to `/files` after at least one upload succeeds.
+
+### Decisions made
+- Used `expo-file-system/legacy` (`createUploadTask` with `FileSystemUploadType.BINARY_CONTENT`) as verified in the installed SDK 58 `expo-file-system` package exports so large files (50 MB+) stream directly from disk with native progress callbacks.
+- Used `beforeRemove` navigation listener on `app/upload.js` so both header back and Android hardware back are guarded identically during active uploads.
+
+### Anything left over
+- Device testing on Expo Go (1 small file, 5 files at once, 50 MB+ file, gallery photo, airplane mode mid-upload + Retry, nested private folder upload, duplicate filename replacement, and verifying uploads on the web app) is ready for the user to run via `npx expo start`.

@@ -62,3 +62,30 @@ export async function deleteItem({ key, folder }) {
     },
   });
 }
+
+/**
+ * Request a presigned PUT URL for uploading a single file.
+ * Expires in 10 minutes; call right before starting the upload.
+ * @param {{ space: 'public' | 'private', path?: string, name: string, type?: string }} params
+ * @returns {Promise<{ url: string }>}
+ */
+export async function getUploadUrl({ space, path = '', name, type = 'application/octet-stream' }) {
+  const normalizedSpace = space === 'private' ? 'private' : 'public';
+  const contentType = type || 'application/octet-stream';
+
+  const data = await apiFetch('/api/upload-url', {
+    method: 'POST',
+    body: {
+      space: normalizedSpace,
+      path: path || '',
+      name,
+      type: contentType,
+    },
+  });
+
+  if (!data || typeof data.url !== 'string' || !data.url) {
+    throw new Error('Server did not return an upload URL.');
+  }
+
+  return { url: data.url };
+}
