@@ -7,11 +7,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '../hooks/useAuth';
-import { useTheme } from '../hooks/useTheme';
-import { DESIGN_WIDTH } from '../constants/theme';
+import { useAuth } from '../../hooks/useAuth';
+import { useTheme } from '../../hooks/useTheme';
+import { DESIGN_WIDTH } from '../../constants/theme';
 
-export default function HomePlaceholderScreen() {
+export default function SettingsPlaceholderScreen() {
   const { signOut } = useAuth();
   const { colors, typography, spacing, radius } = useTheme();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -27,7 +27,25 @@ export default function HomePlaceholderScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.safe, { backgroundColor: colors.background }]}
+    >
+      <View
+        style={[
+          styles.header,
+          {
+            borderBottomColor: colors.border,
+            paddingHorizontal: spacing.pageX,
+            paddingVertical: spacing.md,
+          },
+        ]}
+      >
+        <Text style={[typography.headlineMd, { color: colors.text }]}>
+          Settings
+        </Text>
+      </View>
+
       <View style={[styles.container, { padding: spacing.pageX }]}>
         <View
           style={[
@@ -44,13 +62,13 @@ export default function HomePlaceholderScreen() {
         >
           <View style={{ gap: spacing.xs }}>
             <Text style={[typography.monoSm, { color: colors.textSecondary }]}>
-              SESSION ACTIVE
+              SETTINGS
             </Text>
-            <Text style={[typography.headlineLg, { color: colors.text }]}>
-              Personal Archive
+            <Text style={[typography.titleMd, { color: colors.text }]}>
+              Coming soon
             </Text>
             <Text style={[typography.bodyMd, { color: colors.textSecondary }]}>
-              Signed in successfully. The Home Dashboard will be built in Phase 3.
+              Theme, storage usage, and account details will be added in a later phase.
             </Text>
           </View>
 
@@ -87,6 +105,9 @@ export default function HomePlaceholderScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+  },
+  header: {
+    borderBottomWidth: 1,
   },
   container: {
     flex: 1,

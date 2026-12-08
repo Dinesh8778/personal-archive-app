@@ -27,3 +27,27 @@
 
 ### Anything left over
 - Device testing on Expo Go (right password, wrong password, airplane mode, close/reopen persistence, logout, and token expiry) is ready for the user to run via `npx expo start`.
+
+
+## Phase 3: Home screen and unified file browser
+
+### What was built
+- **Bottom Tab Navigation (`app/(tabs)/_layout.js`)**: Configured Expo Router tabs for `Home` (`/home`), `Files` (`/files`), and `Settings` (`/settings`, placeholder), styled to match Stitch screens 2 and 3. Removed the temporary `app/home.js` placeholder.
+- **Home Dashboard (`app/(tabs)/home.js`)**: Implemented from Stitch screens `2. Home Dashboard` and `2b. Home Dashboard (Dark)` with app header, owner greeting, and `Public Files` / `Private Files` cards. Fetches real root item counts via `GET /api/list`, shows a skeleton while loading, hides counts on failure, and supports pull-to-refresh. Quick Upload button is omitted for a later phase.
+- **Unified File Browser (`app/(tabs)/files.js`)**: Single reusable screen accepting `space` (`public` or `private`) and `path` query parameters:
+  - Space title with `PUBLIC` / `PRIVATE` badge, Public/Private segmented switch, debounced (300 ms) whole-space search (`q` param), and horizontally scrollable mono breadcrumbs (`components/Breadcrumbs.js`).
+  - Renders folders followed by files (`components/FileRow.js`), with no size/date on folders, truncated long names (`numberOfLines={1}`) safe at 360px width, and Android hardware `BackHandler` navigating up one folder before leaving the screen.
+  - Supports pull-to-refresh, loading skeletons (`components/SkeletonRow.js`), empty state (`"Nothing here yet"`), and error state with a `Retry` button. Later-phase buttons (Create Folder, Upload, file actions) are omitted.
+- **Utilities & Data Layer**:
+  - `utils/formatBytes.js`: Formats byte sizes into B, KB, MB, and GB.
+  - `utils/formatDate.js`: Formats ISO timestamps as `"Dec 4, 2026"`.
+  - `utils/fileTypes.js` & `components/FileIcon.js`: Document-style icons with colored type labels (`PDF`, `DOC`, `XLS`, `PPT`, `TXT`, `ZIP`, `IMG`, `AUD`, `VID`, `</>`, `FILE`).
+  - `services/fileService.js` & `hooks/useFiles.js`: `GET /api/list` wrapper, 300 ms search debounce, stale-request guard, and automatic `401` sign-out via `apiFetch`.
+- **Settings Placeholder (`app/(tabs)/settings.js`)**: Placeholder tab with a `Log Out` button until Phase 7.
+
+### Decisions made
+- Used `router.setParams` for folder navigation and breadcrumb jumps on `/files` combined with `BackHandler` in `useFocusEffect` so Android back steps up one folder at a time without accumulating stale nested stack entries.
+- Placed `formatDate` in `utils/formatDate.js` using a fixed month-name array for consistent `"Dec 4, 2026"` output across Android JS engines.
+
+### Anything left over
+- Device testing on Expo Go (public/private listings, nested folders, Android back button, breadcrumbs, whole-space search inside subfolders, pull-to-refresh, airplane mode error/retry, empty folder, and 360px long filename truncation) is ready for the user to run via `npx expo start`.
