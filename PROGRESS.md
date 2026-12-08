@@ -151,3 +151,25 @@
 
 ### Anything left over
 - Device testing on Expo Go (switching Light/Dark/System on each screen, restarting the app to verify persistence, testing at 360 dp and 412 dp widths, and walking through the full app in dark mode) is ready for the user to run via `npx expo start`.
+
+
+## Phase 8: Android APK build and final checks
+
+### What was built
+- **Android & EAS Configuration (`app.json`, `eas.json`)**:
+  - Updated `app.json` with `android.package` (`com.dinesh.personalarchive`), `android.versionCode` (`1`), and `splash` (`backgroundColor: "#9C3E1A"`, `image: "./assets/splash-icon.png"`), alongside existing `name: "Personal Archive"`, `slug: "personal-archive"`, `version: "1.0.0"`, `orientation: "portrait"`, and `userInterfaceStyle: "automatic"`.
+  - Created `eas.json` with a `preview` profile (`distribution: "internal"`, `android.buildType: "apk"`).
+- **App Icons & Splash Assets (`assets/`)**:
+  - Generated `icon.png`, `android-icon-foreground.png`, `android-icon-background.png`, `android-icon-monochrome.png`, `splash-icon.png`, and `favicon.png` in `#9C3E1A` with a white archive-box glyph (lid above box with label slot) using a one-off Node `zlib` script (zero extra dependencies added to `package.json`).
+- **Documentation (`README.md`)**:
+  - Wrote `README.md` covering app overview, local Expo Go setup, EAS APK build steps, and known limits.
+- **Final Review & Health Checks**:
+  - Verified no B2 keys, `SESSION_SECRET`, tokens, or signed/private URLs are logged or hardcoded; `API_BASE_URL` lives only in `constants/config.js`; session token uses `expo-secure-store` only; `.env` is untracked (`git ls-files .env*` empty).
+  - Ran `npx expo install --check` (`Dependencies are up to date`) and `npx expo-doctor` (20/20 checks passed).
+
+### Decisions made
+- Used a zero-dependency Node `zlib` PNG generator in scratch for the `#9C3E1A` archive-box icon and splash assets so `package.json` stays clean.
+- Set `android.package` to `com.dinesh.personalarchive` (can be changed in `app.json` before running `eas build` if a different package ID is preferred).
+
+### Anything left over
+- `eas-cli` is not installed globally in this environment; run `npm install -g eas-cli`, `eas login`, and `eas build -p android --profile preview` to build the APK, then run through the Phase 8 acceptance checklist on the installed APK.

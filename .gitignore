@@ -32,7 +32,8 @@ yarn-error.*
 
 # local env files
 .env
-.env*.local
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
@@ -45,9 +46,14 @@ yarn-error.*
 *.apk
 *.aab
 *.ipa
+*.keystore
+*.tar.gz
+.eas/
+credentials.json
 
 # OS & editor
 Thumbs.db
+Desktop.ini
 .vscode/
 .idea/
 *.log

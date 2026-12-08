@@ -51,6 +51,7 @@ export default function FilePreviewScreen() {
   const [toastMessage, setToastMessage] = useState('');
 
   const toastTimerRef = useRef(null);
+  const abortControllerRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -67,6 +68,10 @@ export default function FilePreviewScreen() {
   }, []);
 
   const loadPreview = useCallback(async () => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     if (!key) {
       setErrorMessage('Missing file key.');
       setIsLoading(false);
@@ -83,6 +88,7 @@ export default function FilePreviewScreen() {
 
     try {
       const { link } = await getFileAccessUrl(key);
+      if (controller.signal.aborted) return;
 
       if (previewKind === 'image') {
         setImageUrl(link);
@@ -92,11 +98,13 @@ export default function FilePreviewScreen() {
       }
 
       if (previewKind === 'text') {
-        const res = await fetch(link);
+        const res = await fetch(link, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         if (!res.ok) {
           throw new Error(`Failed to load file (HTTP ${res.status})`);
         }
         const rawText = await res.text();
+        if (controller.signal.aborted) return;
         if (rawText.length > MAX_TEXT_PREVIEW_BYTES) {
           setTextContent(rawText.slice(0, MAX_TEXT_PREVIEW_BYTES));
           setTextTruncated(true);
@@ -107,6 +115,9 @@ export default function FilePreviewScreen() {
         setIsLoading(false);
       }
     } catch (err) {
+      if (controller.signal.aborted || err?.name === 'AbortError') {
+        return;
+      }
       if (err instanceof AuthError) {
         return;
       }
@@ -121,6 +132,9 @@ export default function FilePreviewScreen() {
 
   useEffect(() => {
     loadPreview();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [loadPreview]);
 
   async function handleCopyLink() {

@@ -78,6 +78,7 @@ export default function UploadScreen() {
   const allowLeaveRef = useRef(false);
   const promptOpenRef = useRef(false);
   const leaveActionRef = useRef(null);
+  const isMountedRef = useRef(true);
 
   // Load destination listing to detect duplicate names ("Will replace existing file")
   useEffect(() => {
@@ -179,6 +180,22 @@ export default function UploadScreen() {
       return () => subscription.remove();
     }, [confirmLeave, handleCancelLeave, hasActiveUpload, router])
   );
+
+  // Abort any active upload on unmount without opening modals or updating state
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+      leavingRef.current = true;
+      allowLeaveRef.current = true;
+      isUploadingRef.current = false;
+      try {
+        activeTaskRef.current?.cancelAsync?.();
+      } catch {
+        // Ignore abort errors on unmount
+      }
+      activeTaskRef.current = null;
+    };
+  }, []);
 
   // Guard any other navigation removal (e.g. gestures or programmatic back)
   useEffect(() => {
@@ -329,6 +346,7 @@ export default function UploadScreen() {
 
           activeTaskRef.current = null;
           markFilesRefreshNeeded();
+          if (!isMountedRef.current) break;
           setExistingNames((prev) => {
             const next = new Set(prev);
             next.add(nextItem.name);
@@ -341,6 +359,10 @@ export default function UploadScreen() {
           });
         } catch (err) {
           activeTaskRef.current = null;
+
+          if (!isMountedRef.current) {
+            break;
+          }
 
           if (err instanceof AuthError) {
             allowLeaveRef.current = true;
@@ -360,7 +382,9 @@ export default function UploadScreen() {
     } finally {
       activeTaskRef.current = null;
       isUploadingRef.current = false;
-      setIsUploading(false);
+      if (isMountedRef.current) {
+        setIsUploading(false);
+      }
     }
   }, [path, space, updateItem]);
 
