@@ -1,10 +1,21 @@
-import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import {
+  Animated,
+  Modal,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../hooks/useTheme';
 import { formatBytes } from '../utils/formatBytes';
 import { FileIcon } from './FileIcon';
+
+const DISMISS_DRAG_PX = 80;
+const DISMISS_VELOCITY = 0.8;
 
 export function FileActionsSheet({
   visible,
@@ -18,6 +29,52 @@ export function FileActionsSheet({
 }) {
   const { colors, fonts, typography, spacing, radius } = useTheme();
   const insets = useSafeAreaInsets();
+
+  const translateY = useRef(new Animated.Value(0)).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (visible) {
+      translateY.setValue(0);
+    }
+  }, [visible, translateY]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gestureState) =>
+        gestureState.dy > 6 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
+      onPanResponderMove: (_, gestureState) => {
+        translateY.setValue(Math.max(0, gestureState.dy));
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (
+          gestureState.dy > DISMISS_DRAG_PX ||
+          gestureState.vy > DISMISS_VELOCITY
+        ) {
+          Animated.timing(translateY, {
+            toValue: 400,
+            duration: 160,
+            useNativeDriver: true,
+          }).start(() => {
+            onCloseRef.current?.();
+          });
+        } else {
+          Animated.spring(translateY, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(translateY, {
+          toValue: 0,
+          useNativeDriver: true,
+        }).start();
+      },
+    })
+  ).current;
 
   if (!item) return null;
 
@@ -35,13 +92,18 @@ export function FileActionsSheet({
       onRequestClose={onClose}
     >
       <View style={styles.root}>
+        {/* Full-screen dimmed background */}
+        <View style={styles.scrim} pointerEvents="none" />
+
+        {/* Tap-to-close layer covering the dimmed area above the sheet */}
         <Pressable
-          style={styles.scrim}
+          style={styles.backdrop}
           onPress={onClose}
+          accessibilityRole="button"
           accessibilityLabel="Close actions sheet"
         />
 
-        <View
+        <Animated.View
           style={[
             styles.sheet,
             {
@@ -50,101 +112,105 @@ export function FileActionsSheet({
               borderTopLeftRadius: radius.lg,
               borderTopRightRadius: radius.lg,
               paddingBottom: Math.max(insets.bottom, spacing.lg),
+              transform: [{ translateY }],
             },
           ]}
         >
-          {/* Drag Handle */}
-          <View
-            style={[
-              styles.handleWrap,
-              { paddingTop: spacing.sm, paddingBottom: spacing.xs },
-            ]}
-          >
+          {/* Draggable Handle + Header */}
+          <View {...panResponder.panHandlers}>
+            {/* Drag Handle */}
             <View
               style={[
-                styles.handle,
-                { backgroundColor: colors.border, borderRadius: radius.full },
+                styles.handleWrap,
+                { paddingTop: spacing.sm, paddingBottom: spacing.xs },
               ]}
-            />
-          </View>
-
-          {/* Selected Item Header */}
-          <View
-            style={[
-              styles.header,
-              {
-                borderBottomColor: colors.border,
-                paddingHorizontal: spacing.lg,
-                paddingVertical: spacing.md,
-                gap: spacing.md,
-              },
-            ]}
-          >
-            <View style={[styles.headerLeft, { gap: spacing.md }]}>
-              {isFolder ? (
-                <View
-                  style={[
-                    styles.folderIconBox,
-                    {
-                      backgroundColor: colors.secondaryContainer,
-                      borderRadius: radius.sm,
-                    },
-                  ]}
-                >
-                  <MaterialIcons
-                    name="folder"
-                    size={22}
-                    color={colors.secondary}
-                  />
-                </View>
-              ) : (
-                <FileIcon filename={item.name} />
-              )}
-
-              <View style={styles.headerTextWrap}>
-                <Text
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                  style={[typography.titleMd, { color: colors.text }]}
-                >
-                  {item.name}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  ellipsizeMode="middle"
-                  style={[
-                    typography.monoSm,
-                    {
-                      color: colors.textSecondary,
-                      marginTop: 2,
-                      fontVariant: ['tabular-nums'],
-                    },
-                  ]}
-                >
-                  {subtitle}
-                </Text>
-              </View>
+            >
+              <View
+                style={[
+                  styles.handle,
+                  { backgroundColor: colors.border, borderRadius: radius.full },
+                ]}
+              />
             </View>
 
-            <Pressable
-              onPress={onClose}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Close actions"
-              style={({ pressed }) => [
-                styles.closeBtn,
+            {/* Selected Item Header */}
+            <View
+              style={[
+                styles.header,
                 {
-                  borderRadius: radius.sm,
-                  backgroundColor: pressed ? colors.surfaceSubtle : 'transparent',
+                  borderBottomColor: colors.border,
+                  paddingHorizontal: spacing.lg,
+                  paddingVertical: spacing.md,
+                  gap: spacing.md,
                 },
               ]}
             >
-              <MaterialIcons
-                name="close"
-                size={20}
-                color={colors.textSecondary}
-              />
-            </Pressable>
+              <View style={[styles.headerLeft, { gap: spacing.md }]}>
+                {isFolder ? (
+                  <View
+                    style={[
+                      styles.folderIconBox,
+                      {
+                        backgroundColor: colors.secondaryContainer,
+                        borderRadius: radius.sm,
+                      },
+                    ]}
+                  >
+                    <MaterialIcons
+                      name="folder"
+                      size={22}
+                      color={colors.secondary}
+                    />
+                  </View>
+                ) : (
+                  <FileIcon filename={item.name} />
+                )}
+
+                <View style={styles.headerTextWrap}>
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={[typography.titleMd, { color: colors.text }]}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="middle"
+                    style={[
+                      typography.monoSm,
+                      {
+                        color: colors.textSecondary,
+                        marginTop: 2,
+                        fontVariant: ['tabular-nums'],
+                      },
+                    ]}
+                  >
+                    {subtitle}
+                  </Text>
+                </View>
+              </View>
+
+              <Pressable
+                onPress={onClose}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close actions"
+                style={({ pressed }) => [
+                  styles.closeBtn,
+                  {
+                    borderRadius: radius.sm,
+                    backgroundColor: pressed ? colors.surfaceSubtle : 'transparent',
+                  },
+                ]}
+              >
+                <MaterialIcons
+                  name="close"
+                  size={20}
+                  color={colors.textSecondary}
+                />
+              </Pressable>
+            </View>
           </View>
 
           {/* Standard Actions */}
@@ -311,7 +377,7 @@ export function FileActionsSheet({
               </Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -325,6 +391,9 @@ const styles = StyleSheet.create({
   scrim: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  },
+  backdrop: {
+    flex: 1,
   },
   sheet: {
     borderTopWidth: 1,
