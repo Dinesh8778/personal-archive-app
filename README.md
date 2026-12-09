@@ -1,18 +1,19 @@
 # Personal Archive Mobile
 
-An owner-only Android app (React Native, Expo Router, plain JavaScript) for browsing, uploading, downloading, and managing files on your Personal Archive server backed by Backblaze B2.
+An Android client for a personal file server backed by Backblaze B2. It is owner-only and uses password-only login.
 
 ## Features
 
-- **Password-only owner login** with 30-day Bearer token stored in `expo-secure-store`.
-- **Home dashboard** showing live root item counts for `Public Files` and `Private Files`, plus Quick Upload.
-- **Unified file browser** (`/files`) for both spaces with nested folders, tappable mono breadcrumbs, Android hardware Back navigation, debounced whole-space search, pull-to-refresh, and loading/empty/error states.
-- **Folder & file management**: create folders with live server-name sanitization preview, delete files or folders after confirmation.
-- **Uploads with progress**: select multiple files or gallery photos, upload sequentially directly to Backblaze B2 via presigned URLs, with per-file progress, retry on failure, duplicate-name warnings, and mid-upload leave confirmation.
-- **Preview, download & share**: in-app preview for images and text/code files (first 500 KB), download with progress and Android share-sheet handoff for PDFs/Office/other files, copy public links or 24-hour temporary private share links.
-- **Themes**: Light, Dark, and System theme preference persisted locally.
+- Browse public and private files and nested folders, with breadcrumbs and whole-space search.
+- Upload files, photos, and videos with per-file progress, retry on failure, and filename cleaning preview.
+- Download files and open them in other apps through the Android share sheet.
+- Preview images and text/code files (first 500 KB) inside the app.
+- Copy direct links for public files and 24-hour share links for private files, or share them through the system share sheet.
+- Create folders and delete files or folders with confirmation.
+- Light, dark, and system themes saved on the device.
+- Stays signed in if opened while offline and shows offline and session-expiry states.
 
-## Running Locally
+## Running with Expo Go
 
 1. Install dependencies:
    ```sh
@@ -22,31 +23,29 @@ An owner-only Android app (React Native, Expo Router, plain JavaScript) for brow
    ```sh
    npx expo start
    ```
-3. Scan the QR code with **Expo Go** on Android.
+3. Open the QR code with Expo Go on an Android phone.
 
-The backend URL is configured in `constants/config.js` (`API_BASE_URL`).
+## Building the APK
 
-## Building an Installable Android APK
-
-1. Verify project health and dependencies:
-   ```sh
-   npx expo-doctor
-   npx expo install --check
-   ```
-2. Install EAS CLI and log in to your Expo account:
+1. Install EAS CLI and log in:
    ```sh
    npm install -g eas-cli
    eas login
    ```
-3. Build the internal preview APK (`eas.json` uses `"buildType": "apk"`):
+2. Build the internal preview APK:
    ```sh
    eas build -p android --profile preview
    ```
-4. Once the build finishes, download and install the `.apk` from the link EAS prints.
+3. Download the `.apk` from the build link EAS prints when finished.
+
+## Installing Over an Existing Version
+
+Because the APK keeps the same `android.package` (`com.dinesh.personalarchive`) and EAS signing key with a higher `versionCode`, you can open the new `.apk` on Android and update in place without uninstalling the old version or losing your login session.
 
 ## Known Limits
 
-- **Owner-only**: Single-owner password login; no multi-user accounts.
-- **Android only**: Built and tested for Android (`portrait` orientation).
-- **No background uploads**: Uploads run while the Upload screen is open; leaving mid-upload prompts to cancel.
-- **No in-app PDF or Office previews**: PDFs, Word, Excel, and other binary files are downloaded to cache and handed off to installed Android apps through the system share sheet.
+- Android only.
+- Single owner account (password-only login).
+- No background uploads (uploads run while the Upload screen is open).
+- No in-app PDF or Office document viewer (those open via the Android share sheet).
+- Large files are read into memory as a `Blob` during upload.

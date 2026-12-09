@@ -173,3 +173,16 @@
 
 ### Anything left over
 - `eas-cli` is not installed globally in this environment; run `npm install -g eas-cli`, `eas login`, and `eas build -p android --profile preview` to build the APK, then run through the Phase 8 acceptance checklist on the installed APK.
+
+
+## Release 1.0.1
+
+- Kept the user signed in when launched offline with a stored token instead of clearing the session on network failure.
+- Stabilized `DownloadModal` with ref-backed `item`/`onClose` and request IDs so parent re-renders do not restart downloads and stale cancelled results are ignored.
+- Moved download cache cleanup (`dl_*` files older than 1 hour) to app launch and download start so target apps finish reading shared files.
+- Matched upload duplicate-name checks to the server's filename cleaning rule and showed `"Will be saved as ..."` when the cleaned name differs.
+- Added gallery video selection (`mediaTypes: ['images', 'videos']`) with `VID_<timestamp>.mp4` fallback and cleaned up picker cache copies when removing queued items.
+- Added a themed `ConfirmLeaveModal` (`"Stop uploading?"`) guarded by `BackHandler` + `beforeRemove` + header back, plus unmount upload cancellation on `app/upload.js`.
+- Added `AbortController` cleanup to text preview fetches in `app/file/preview.js`.
+- Updated `FileActionsSheet` with a dedicated tap-outside backdrop layer and a swipe-down dismiss gesture on the handle and header.
+- Bumped `app.json` to version `1.0.1` (`android.versionCode` `2`), updated `LICENSE` copyright, and refreshed `README.md`.
