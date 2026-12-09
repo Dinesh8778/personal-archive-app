@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -170,6 +170,11 @@ export default function FilePreviewScreen() {
       }
     }
   }
+
+  const downloadItem = useMemo(() => ({ key, name }), [key, name]);
+  const handleCloseDownload = useCallback(() => {
+    setDownloadVisible(false);
+  }, []);
 
   const formattedSize = size > 0 ? formatBytes(size) : '';
   const formattedDate = date ? formatDate(date) : '';
@@ -600,8 +605,8 @@ export default function FilePreviewScreen() {
 
       <DownloadModal
         visible={downloadVisible}
-        item={{ key, name }}
-        onClose={() => setDownloadVisible(false)}
+        item={downloadItem}
+        onClose={handleCloseDownload}
       />
 
       <Toast message={toastMessage} />

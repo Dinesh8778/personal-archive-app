@@ -60,6 +60,10 @@ export default function FilesScreen() {
     };
   }, []);
 
+  const handleCloseDownload = useCallback(() => {
+    setDownloadItem(null);
+  }, []);
+
   const showToast = useCallback((msg) => {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -724,7 +728,7 @@ export default function FilesScreen() {
       <DownloadModal
         visible={Boolean(downloadItem)}
         item={downloadItem}
-        onClose={() => setDownloadItem(null)}
+        onClose={handleCloseDownload}
       />
 
       <DeleteConfirmModal

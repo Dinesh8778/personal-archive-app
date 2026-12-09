@@ -1,4 +1,4 @@
-import { apiFetch, ApiError } from './api';
+import { apiFetch, ApiError, NetworkError } from './api';
 import {
   getStoredToken,
   setStoredToken,
@@ -27,16 +27,23 @@ export async function restoreSession() {
     return false;
   }
 
-  const data = await apiFetch('/api/me', {
-    method: 'GET',
-  });
+  try {
+    const data = await apiFetch('/api/me', {
+      method: 'GET',
+    });
 
-  if (data && data.authed === true) {
-    return true;
+    if (data && data.authed === true) {
+      return true;
+    }
+
+    await clearStoredToken();
+    return false;
+  } catch (err) {
+    if (err instanceof NetworkError) {
+      return true;
+    }
+    throw err;
   }
-
-  await clearStoredToken();
-  return false;
 }
 
 export async function logoutSession() {

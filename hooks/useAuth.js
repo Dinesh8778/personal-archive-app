@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { setOnNetworkStatus, setOnUnauthorized } from '../services/api';
+import { NetworkError, setOnNetworkStatus, setOnUnauthorized } from '../services/api';
 import {
   loginWithPassword,
   logoutSession,
   restoreSession,
 } from '../services/authService';
+import { getStoredToken } from '../services/tokenStorage';
 
 const AuthContext = createContext(null);
 
@@ -36,9 +37,14 @@ export function AuthProvider({ children }) {
         if (mounted) {
           setIsAuthenticated(authed);
         }
-      } catch {
+      } catch (err) {
         if (mounted) {
-          setIsAuthenticated(false);
+          if (err instanceof NetworkError) {
+            const token = await getStoredToken();
+            setIsAuthenticated(Boolean(token));
+          } else {
+            setIsAuthenticated(false);
+          }
         }
       } finally {
         if (mounted) {

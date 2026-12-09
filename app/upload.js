@@ -42,11 +42,8 @@ function toFriendlyUploadError(err) {
   return msg;
 }
 
-function getUriSchemeAndFolder(uri = '') {
-  const clean = String(uri).split(/[?#]/)[0];
-  const lastSlash = clean.lastIndexOf('/');
-  if (lastSlash <= 0) return clean;
-  return clean.slice(0, lastSlash);
+function cleanUploadName(name = '') {
+  return String(name).replace(/[^\w.\- ]/g, '_').trim();
 }
 
 export default function UploadScreen() {
@@ -258,7 +255,7 @@ export default function UploadScreen() {
     if (isUploading) return;
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ['images', 'videos'],
         allowsMultipleSelection: true,
       });
       if (result.canceled || !Array.isArray(result.assets)) return;
@@ -266,12 +263,6 @@ export default function UploadScreen() {
       const stamp = Date.now();
       const picked = await Promise.all(
         result.assets.map(async (asset, idx) => {
-          if (asset.uri) {
-            console.warn(
-              '[SelectPhotos] Picked URI folder:',
-              getUriSchemeAndFolder(asset.uri)
-            );
-          }
           let size = typeof asset.fileSize === 'number' ? asset.fileSize : 0;
           if (!size && asset.uri) {
             try {
@@ -284,17 +275,22 @@ export default function UploadScreen() {
             }
           }
 
+          const isVideo =
+            asset.type === 'video' ||
+            String(asset.mimeType || '').startsWith('video/');
+          const prefix = isVideo ? 'VID' : 'IMG';
+          const ext = isVideo ? 'mp4' : 'jpg';
           const fallbackName =
             result.assets.length > 1
-              ? `IMG_${stamp}_${idx + 1}.jpg`
-              : `IMG_${stamp}.jpg`;
+              ? `${prefix}_${stamp}_${idx + 1}.${ext}`
+              : `${prefix}_${stamp}.${ext}`;
 
           return {
             id: `img_${stamp}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
             uri: asset.uri,
             name: asset.fileName || fallbackName,
             size,
-            mimeType: asset.mimeType || 'image/jpeg',
+            mimeType: asset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'),
             status: 'queued',
             progress: 0,
             error: null,
@@ -410,13 +406,21 @@ export default function UploadScreen() {
     }
   }
 
-  function handleRemoveItem(id) {
+  async function handleRemoveItem(id) {
     if (isUploadingRef.current) return;
+    const removed = itemsRef.current.find((it) => it.id === id);
     setItems((prev) => {
       const next = prev.filter((it) => it.id !== id);
       itemsRef.current = next;
       return next;
     });
+    if (removed?.uri) {
+      try {
+        await FileSystem.deleteAsync(removed.uri, { idempotent: true });
+      } catch {
+        // Ignore cleanup errors for picker cache files
+      }
+    }
   }
 
   const counts = useMemo(() => {
@@ -778,7 +782,8 @@ export default function UploadScreen() {
             >
               <UploadFileRow
                 item={item}
-                willReplace={existingNames.has(item.name)}
+                cleanedName={cleanUploadName(item.name)}
+                willReplace={existingNames.has(cleanUploadName(item.name))}
                 showDivider={!isLast}
                 disableRemove={isUploading}
                 onRemove={() => handleRemoveItem(item.id)}

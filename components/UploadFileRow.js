@@ -7,6 +7,7 @@ import { FileIcon } from './FileIcon';
 
 export function UploadFileRow({
   item,
+  cleanedName,
   willReplace = false,
   onRetry,
   onRemove,
@@ -108,6 +109,26 @@ export function UploadFileRow({
           ) : null}
         </View>
       </View>
+
+      {cleanedName && cleanedName !== item.name && !isDone ? (
+        <View style={[styles.replaceRow, { gap: spacing.xs }]}>
+          <MaterialIcons
+            name="info-outline"
+            size={14}
+            color={colors.textSecondary}
+          />
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            style={[typography.bodySm, { color: colors.textSecondary, flex: 1 }]}
+          >
+            Will be saved as{' '}
+            <Text style={[typography.monoSm, { color: colors.text }]}>
+              {cleanedName}
+            </Text>
+          </Text>
+        </View>
+      ) : null}
 
       {willReplace && !isDone ? (
         <View style={[styles.replaceRow, { gap: spacing.xs }]}>

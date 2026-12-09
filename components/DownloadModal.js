@@ -11,38 +11,51 @@ export function DownloadModal({ visible, item, onClose }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [isDownloading, setIsDownloading] = useState(false);
 
+  const itemRef = useRef(item);
+  itemRef.current = item;
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const resumableRef = useRef(null);
-  const cancelledRef = useRef(false);
+  const downloadIdRef = useRef(0);
+  const prevVisibleRef = useRef(false);
+  const prevKeyRef = useRef(null);
 
   const startDownload = useCallback(async () => {
-    if (!item) return;
+    const currentItem = itemRef.current;
+    if (!currentItem) return;
 
-    cancelledRef.current = false;
+    const myId = ++downloadIdRef.current;
     setIsDownloading(true);
     setProgress(0);
     setErrorMessage('');
 
     try {
       await downloadAndShareFile({
-        key: item.key,
-        name: item.name,
+        key: currentItem.key,
+        name: currentItem.name,
         onProgress: (pct) => {
-          if (!cancelledRef.current) {
+          if (myId === downloadIdRef.current) {
             setProgress(pct);
           }
         },
         onResumableCreated: (resumable) => {
-          resumableRef.current = resumable;
+          if (myId === downloadIdRef.current) {
+            resumableRef.current = resumable;
+          } else {
+            resumable?.pauseAsync?.().catch(() => {});
+          }
         },
       });
 
-      if (!cancelledRef.current) {
-        onClose();
+      if (myId === downloadIdRef.current) {
+        onCloseRef.current?.();
       }
     } catch (err) {
-      if (cancelledRef.current) return;
+      if (myId !== downloadIdRef.current) return;
       if (err instanceof AuthError) {
-        onClose();
+        onCloseRef.current?.();
         return;
       }
       if (err instanceof NetworkError) {
@@ -51,30 +64,47 @@ export function DownloadModal({ visible, item, onClose }) {
         setErrorMessage(err?.message || 'Download failed. Please try again.');
       }
     } finally {
-      resumableRef.current = null;
-      if (!cancelledRef.current) {
+      if (myId === downloadIdRef.current) {
+        resumableRef.current = null;
         setIsDownloading(false);
       }
     }
-  }, [item, onClose]);
+  }, []);
+
+  const currentKey = item?.key ?? null;
 
   useEffect(() => {
-    if (visible && item) {
+    const becameVisible = visible && !prevVisibleRef.current;
+    const keyChangedWhileVisible = visible && prevKeyRef.current !== currentKey;
+
+    prevVisibleRef.current = visible;
+    prevKeyRef.current = currentKey;
+
+    if (visible && currentKey && (becameVisible || keyChangedWhileVisible)) {
       startDownload();
     }
+
+    if (!visible) {
+      downloadIdRef.current += 1;
+      resumableRef.current?.pauseAsync?.().catch(() => {});
+      resumableRef.current = null;
+    }
+  }, [visible, currentKey, startDownload]);
+
+  useEffect(() => {
     return () => {
-      cancelledRef.current = true;
+      downloadIdRef.current += 1;
       resumableRef.current?.pauseAsync?.().catch(() => {});
       resumableRef.current = null;
     };
-  }, [visible, item, startDownload]);
+  }, []);
 
-  function handleCancel() {
-    cancelledRef.current = true;
+  const handleCancel = useCallback(() => {
+    downloadIdRef.current += 1;
     resumableRef.current?.pauseAsync?.().catch(() => {});
     resumableRef.current = null;
-    onClose();
-  }
+    onCloseRef.current?.();
+  }, []);
 
   if (!item) return null;
 

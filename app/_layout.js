@@ -20,6 +20,7 @@ import {
 import { AuthProvider, useAuth } from '../hooks/useAuth';
 import { ThemeProvider, useTheme } from '../hooks/useTheme';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { cleanupOldDownloads } from '../services/downloadService';
 
 function RootGuard() {
   const { isAuthenticated, isRestoring } = useAuth();
@@ -73,6 +74,10 @@ function RootGuard() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    cleanupOldDownloads();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <ThemeProvider>

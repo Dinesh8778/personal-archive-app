@@ -86,20 +86,20 @@
 - **Packages Installed**: Added `expo-document-picker`, `expo-image-picker`, and `expo-file-system` via `npx expo install`.
 - **Upload Services (`services/fileService.js`, `services/uploadService.js`, `services/uploadEvents.js`)**:
   - `getUploadUrl`: requests a presigned PUT URL (`POST /api/upload-url`) right before each file begins uploading, passing `{ space, path, name, type }` with `application/octet-stream` fallback.
-  - `uploadSingleFile`: streams raw binary content (`FileSystem.FileSystemUploadType.BINARY_CONTENT`) via `FileSystem.createUploadTask` from `expo-file-system/legacy` with the exact matching `Content-Type` header and progress callback, never loading whole files into memory. Deletes picker cache copies in `FileSystem.cacheDirectory` after upload succeeds.
+  - `uploadSingleFile`: reads the picked file into a `Blob` (`fetch(uri)` with `XMLHttpRequest` `responseType: 'blob'` and `decodeURI` fallbacks for `file://` URIs), then uploads via `XMLHttpRequest` `PUT` with the exact matching `Content-Type` header, `xhr.upload.onprogress` percentage callback, and `xhr.abort()` cancellation support. Attempts best-effort deletion of picker cache copies after upload succeeds (and on queue removal).
   - `uploadEvents`: tracks whether `/files` should refresh on focus after at least one successful upload.
-- **Upload Screen (`app/upload.js`, `components/UploadFileRow.js`)**:
+- **Upload Screen (`app/upload.js`, `components/UploadFileRow.js`, `components/ConfirmLeaveModal.js`)**:
   - Implemented from Stitch screen `6. Upload Files` accepting `space` and `path` (plus `allowSpacePick=1` from Home Quick Upload to choose Public Root or Private Root).
-  - Supports `Select Files` (multiple documents) and `Select Photos` (multiple gallery images with `IMG_<timestamp>.jpg` fallback when `fileName` is absent).
-  - Checks existing destination files to label matching names as `"Will replace existing file"`.
-  - Uploads sequentially one file at a time; shows `Queued`, `Uploading` percentage + progress bar, `Done`, or `Failed` with reason and per-item `Retry` button without stopping remaining queued files.
-  - Blocks leaving mid-upload via `beforeRemove` confirmation alert and cancels the active upload task if the user confirms leaving.
+  - Supports `Select Files` (multiple documents) and `Select Photos` (multiple gallery images and videos with `IMG_<timestamp>.jpg` / `VID_<timestamp>.mp4` fallbacks when `fileName` is absent).
+  - Checks existing destination files against the server-cleaned filename (`[^\w.\- ]` -> `_`, trimmed) to label matching names as `"Will replace existing file"` and show `"Will be saved as ..."` when the cleaned name differs.
+  - Uploads sequentially one file at a time; shows `Queued`, `Uploading` percentage + progress bar, `Done`, or `Failed` with expandable reason and per-item `Retry` button without stopping remaining queued files.
+  - Blocks leaving mid-upload via a unified guard (`handleBackPress`, Android `BackHandler`, and `beforeRemove`) showing `ConfirmLeaveModal` (`"Stop uploading?"`), aborting the active XHR on confirmation.
 - **Entry Points (`app/(tabs)/home.js`, `app/(tabs)/files.js`)**:
   - Added the `Quick Upload` button on Home and the `Upload` button in the Files header, plus automatic listing refresh on return to `/files` after at least one upload succeeds.
 
 ### Decisions made
-- Used `expo-file-system/legacy` (`createUploadTask` with `FileSystemUploadType.BINARY_CONTENT`) as verified in the installed SDK 58 `expo-file-system` package exports so large files (50 MB+) stream directly from disk with native progress callbacks.
-- Used `beforeRemove` navigation listener on `app/upload.js` so both header back and Android hardware back are guarded identically during active uploads.
+- Used `fetch(uri)` / `XMLHttpRequest` `blob` + `XMLHttpRequest` `PUT` instead of `expo-file-system/legacy` `createUploadTask`, because Android Expo Go `DocumentPicker` and `ImagePicker` cache URIs sit outside `expo-file-system`'s scoped directory permissions.
+- Used a unified leave guard (`BackHandler` + `beforeRemove` + header back) with `ConfirmLeaveModal` because the root `<Slot />` layout does not reliably dispatch `beforeRemove` on Android hardware Back presses.
 
 ### Anything left over
 - Device testing on Expo Go (1 small file, 5 files at once, 50 MB+ file, gallery photo, airplane mode mid-upload + Retry, nested private folder upload, duplicate filename replacement, and verifying uploads on the web app) is ready for the user to run via `npx expo start`.
@@ -157,8 +157,8 @@
 
 ### What was built
 - **Android & EAS Configuration (`app.json`, `eas.json`)**:
-  - Updated `app.json` with `android.package` (`com.dinesh.personalarchive`), `android.versionCode` (`1`), and `splash` (`backgroundColor: "#9C3E1A"`, `image: "./assets/splash-icon.png"`), alongside existing `name: "Personal Archive"`, `slug: "personal-archive"`, `version: "1.0.0"`, `orientation: "portrait"`, and `userInterfaceStyle: "automatic"`.
-  - Created `eas.json` with a `preview` profile (`distribution: "internal"`, `android.buildType: "apk"`).
+  - Updated `app.json` with `android.package` (`com.dinesh.personalarchive`), `android.versionCode` (`1`), `android.adaptiveIcon.backgroundColor` (`#9C3E1A`), and the `expo-splash-screen` plugin (`backgroundColor: "#9C3E1A"`, `image: "./assets/splash-icon.png"`), alongside `name: "Personal Archive"`, `slug: "personal-archive"`, `version: "1.0.0"`, `orientation: "portrait"`, and `userInterfaceStyle: "automatic"`.
+  - Created `eas.json` with `preview` (`distribution: "internal"`, `android.buildType: "apk"`) and `production` profiles.
 - **App Icons & Splash Assets (`assets/`)**:
   - Generated `icon.png`, `android-icon-foreground.png`, `android-icon-background.png`, `android-icon-monochrome.png`, `splash-icon.png`, and `favicon.png` in `#9C3E1A` with a white archive-box glyph (lid above box with label slot) using a one-off Node `zlib` script (zero extra dependencies added to `package.json`).
 - **Documentation (`README.md`)**:
